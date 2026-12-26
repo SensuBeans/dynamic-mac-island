@@ -344,6 +344,10 @@ private struct AgentRow: View {
     @State private var resumeCancelling = false
     @State private var resumeCancelWork: DispatchWorkItem?
 
+    /// Pulse only while the island is open. The tab stays mounted at opacity 0
+    /// when it closes, and a repeatForever left running there cost ~18% of a core.
+    private var pulsing: Bool { session.state == .working && state.isExpanded }
+
     var body: some View {
         HStack(spacing: 10) {
             // State glyph, tinted by the state. A working session gets a
@@ -352,15 +356,15 @@ private struct AgentRow: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(session.state.tint)
                 .frame(width: 16)
-                .opacity(session.state == .working ? pulse : 1)
-                .animation(session.state == .working
+                .opacity(pulsing ? pulse : 1)
+                .animation(pulsing
                            ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true)
                            : .default,
                            value: pulse)
                 // Rows are reused by id across state changes, so .onAppear alone
                 // misses idle→working; drive the pulse off the state directly.
-                .onAppear { pulse = session.state == .working ? 0.35 : 1 }
-                .onChange(of: session.state) { pulse = $0 == .working ? 0.35 : 1 }
+                .onAppear { pulse = pulsing ? 0.35 : 1 }
+                .onChange(of: pulsing) { pulse = $0 ? 0.35 : 1 }
 
             VStack(alignment: .leading, spacing: 3) {
                 // Project + dim branch, then model badge trailing.
