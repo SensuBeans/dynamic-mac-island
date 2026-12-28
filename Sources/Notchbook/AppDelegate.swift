@@ -294,7 +294,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     s = NotchView.hugSize(cap: NotchMetrics.serversIslandSize,
                                           natural: self.state.tabHugHeight)
                 } else if self.state.currentTab == .calendar {
-                    s = self.metrics.calendarExpandedSize(monthMode: self.state.calendarMonthMode)
+                    s = self.metrics.calendarExpandedSize(monthMode: self.state.calendarMonthMode,
+                                                          events: self.calendarModel.hasAccess ? self.calendarModel.events.count : 0)
                 } else {
                     let mirrorLive = onMirror && self.mirror.wantsRunning
                     s = self.metrics.expandedSize(zoomed: mirrorLive,

@@ -15,14 +15,11 @@ struct ServersTab: View {
     @State private var headerH: CGFloat = 0
     @State private var listH: CGFloat = 0
 
-    /// nil = "not measured yet" — hugSize then holds the CAP rather than the tiny
-    /// pre-measurement value (headerH/listH start at 0, so the else branch
-    /// published ~8 before the GeometryReaders landed, flooring the panel to 120
-    /// and springing it cap→120→real). Report nil until the state is known AND
-    /// both readers have reported.
+    /// Starts small (hugSize's floor) and grows once the rows were measured: an
+    /// empty panel at full height looked broken while the first scan ran.
     private var naturalHeight: CGFloat? {
         if servers.loaded, servers.servers.isEmpty { return 150 }
-        guard servers.loaded, headerH > 0, listH > 0 else { return nil }
+        guard servers.loaded, headerH > 0, listH > 0 else { return 94 }
         return headerH + 8 + listH
     }
 
@@ -46,7 +43,7 @@ struct ServersTab: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("\(servers.runningCount) running · \(servers.servers.count) total")
+            Text(servers.loaded ? "\(servers.runningCount) running · \(servers.servers.count) total" : "Checking servers…")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(.white.opacity(0.5))
             Spacer()
@@ -173,7 +170,8 @@ private struct ServerRow: View {
                 // ":0" is not a port — it is the `?? 0` fallback for an entry
                 // that has never been assigned one, and it read like a bug next
                 // to rows showing real numbers.
-                Text(server.port > 0 ? ":\(server.port)" : "—")
+                // `verbatim`: otherwise the number is written as "3,000".
+                Text(verbatim: server.port > 0 ? ":\(server.port)" : "—")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.4))
             }
@@ -249,7 +247,7 @@ private struct ServerRow: View {
                         .background(Capsule().fill(.white.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
-                .help("Open localhost:\(server.port)")
+                .help(Text(verbatim: "Open localhost:\(server.port)"))
             }
 
             Button { servers.favorite(server.name) } label: {

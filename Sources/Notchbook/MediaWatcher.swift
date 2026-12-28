@@ -175,6 +175,7 @@ final class MediaWatcher: ObservableObject {
     }
 
     private func startYouTubeTimer() {
+        guard !TabPictures.on else { return }
         youtubeTimer?.invalidate()
         // 3 s while visible, 30 s when cold: the collapsed ear still discovers
         // a YouTube session, at a tenth of the cost.
@@ -476,6 +477,7 @@ final class MediaWatcher: ObservableObject {
     /// two-minute Apple Event timeout — freezing the whole overlay. Every other hot
     /// path in this file had already moved off-main; this one had not.
     func refresh() {
+        guard !TabPictures.on else { return }
         askNextSource(Array([Source.music, .spotify].filter(isRunning)))
     }
 
@@ -1043,6 +1045,7 @@ final class MediaWatcher: ObservableObject {
     /// Non-blocking volume read for live gestures — osascript runs on a
     /// background queue so a slow player can never hitch the island.
     func readPlayerVolumeAsync(_ completion: @escaping (Double) -> Void) {
+        guard !TabPictures.on else { return }
         guard let np = nowPlaying else { completion(50); return }
         let script: String
         switch np.source {

@@ -549,6 +549,8 @@ struct MediaTab: View {
                                 .foregroundStyle(.white.opacity(0.55))
                                 .lineLimit(1)
                         }
+                        // The title gets the room first; the bars take the rest.
+                        .layoutPriority(1)
                         Button { media.playPause() } label: {
                             // Fill whatever width the title leaves over with
                             // waveform bars — the count adapts to the gap.
@@ -560,6 +562,7 @@ struct MediaTab: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .frame(minWidth: 44)
                         .frame(height: 36)
                         .padding(.leading, 6)
                         .help(np.isPlaying ? "Pause" : "Play")
@@ -655,11 +658,11 @@ struct MediaTab: View {
     }
 
     private var placeholder: some View {
-        // The launch button row is the anchor: it sits at the vertical center
-        // of the tab's content area (the maxHeight fill centers the row's
-        // intrinsic frame). The caption floats directly above it via an
-        // overlay whose own height drives the offset, so the 14 pt gap holds
-        // no matter how the panel height shifts.
+        // Caption and buttons are centered together in the content area.
+        VStack(spacing: 14) {
+        Text("Nothing Playing")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white.opacity(0.6))
         HStack(spacing: 10) {
             LaunchButton(icon: "music.note", label: "Music") {
                 media.launchAndPlay(.music)
@@ -675,14 +678,6 @@ struct MediaTab: View {
                 }
             }
         }
-        .overlay(alignment: .top) {
-            Text("Nothing Playing")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
-                // Park the caption 14 pt above the button row — matching the
-                // old 10 pt VStack gap + 4 pt top padding — measured from its
-                // own bottom edge so it never overlaps the buttons.
-                .alignmentGuide(.top) { dims in dims.height + 14 }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1554,7 +1549,8 @@ struct CalendarTab: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                ScrollView {
+                // Up to four rows the panel is as tall as they are.
+                ScrollView(showsIndicators: calendarModel.events.count > NotchMetrics.calendarMostRows) {
                     LazyVStack(spacing: 4) {
                         ForEach(calendarModel.events, id: \.rowID) { event in
                             eventRow(event)
@@ -1812,11 +1808,12 @@ struct MirrorTab: View {
                            request: { mirror.start() },
                            retry: { mirror.retry() })
         } else {
-            // Same composition as the media tab's placeholder: the "Show
-            // Mirror" button is the anchor, centered in the content area, with
-            // the caption floating 14 pt above it (its own height drives the
-            // offset). The web.camera icon is dropped — at the panel's real
-            // height it clipped past the top edge.
+            // Same composition as the media tab's placeholder: caption and
+            // button centered together, the caption at its own full width.
+            VStack(spacing: 14) {
+            Text("Check yourself before a call")
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.5))
             Button { mirror.start() } label: {
                 Text("Show Mirror")
                     .font(.system(size: 11, weight: .semibold))
@@ -1826,11 +1823,6 @@ struct MirrorTab: View {
                     .foregroundStyle(.black)
             }
             .buttonStyle(.plain)
-            .overlay(alignment: .top) {
-                Text("Check yourself before a call")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .alignmentGuide(.top) { dims in dims.height + 14 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -1858,9 +1850,10 @@ struct StatsTab: View {
             }
             if vis("memory") {
                 StatTile(title: "Memory",
-                         center: pct(stats.memUsed / stats.memTotal),
-                         detail: "\(gb(stats.memUsed)) / \(gb(stats.memTotal)) GB",
-                         fraction: stats.memUsed / stats.memTotal,
+                         // Nothing was read yet: no "0%" and no "0 GB".
+                         center: stats.memUsed > 0 ? pct(stats.memUsed / stats.memTotal) : "—",
+                         detail: stats.memUsed > 0 ? "\(gb(stats.memUsed)) / \(gb(stats.memTotal)) GB" : nil,
+                         fraction: stats.memUsed > 0 ? stats.memUsed / stats.memTotal : 0,
                          unavailableReason: stats.unavailable["memory"])
             }
             if vis("gpu") {
@@ -1874,7 +1867,7 @@ struct StatsTab: View {
                 StatTile(title: "Disk",
                          center: stats.diskTotal > 0
                             ? pct(1 - stats.diskFree / stats.diskTotal) : "—",
-                         detail: "\(gbDecimal(stats.diskFree)) GB free",
+                         detail: stats.diskTotal > 0 ? "\(gbDecimal(stats.diskFree)) GB free" : nil,
                          fraction: stats.diskTotal > 0
                             ? 1 - stats.diskFree / stats.diskTotal : 0,
                          unavailableReason: stats.unavailable["disk"])

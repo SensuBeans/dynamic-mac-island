@@ -135,6 +135,7 @@ final class AudioOutputModel: NSObject, ObservableObject {
     /// AirPlay devices can take Music a second of network discovery, too
     /// slow to do synchronously at click time.
     func prefetchAirPlay() {
+        guard !TabPictures.on else { return }
         guard musicIsRunning else {
             if !airPlayTargets.isEmpty { airPlayTargets = [] }
             return

@@ -59,7 +59,11 @@ final class ServersModel: ObservableObject {
         pollTimer = t
     }
 
+    /// Made-up servers, for the pictures.
+    func show(_ sample: [Server]) { servers = sample; loaded = true }
+
     func refresh() {
+        guard !TabPictures.on else { return }
         work.async { [weak self] in
             guard let self else { return }
             let reg = LocalStarter.loadRegistry()

@@ -307,7 +307,8 @@ struct NotchView: View {
             return Self.hugSize(cap: NotchMetrics.serversIslandSize,
                                 natural: state.tabHugHeight)
         } else if state.currentTab == .calendar {
-            return metrics.calendarExpandedSize(monthMode: state.calendarMonthMode)
+            return metrics.calendarExpandedSize(monthMode: state.calendarMonthMode,
+                                                events: calendarModel.hasAccess ? calendarModel.events.count : 0)
         }
         // Mirror rests at the STANDARD (media-sized) panel showing the
         // "Show Mirror" placeholder; only once the user opts in (wantsRunning)
@@ -653,6 +654,7 @@ struct NotchView: View {
         // Hug-sized tabs (Agents/Servers) grow/shrink per row — spring it.
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: state.tabHugHeight)
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: tray.items.count)
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: calendarModel.events.count)
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: state.mirrorBig)
         // The placeholder→live mirror growth (standard → zoomed panel) rides
         // the click, keyed on intent so it starts before the camera does.

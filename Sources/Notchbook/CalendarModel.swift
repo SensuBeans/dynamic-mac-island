@@ -128,7 +128,7 @@ final class CalendarModel: ObservableObject {
     private var monthLoadGeneration = 0
 
     func load() {
-        guard hasAccess else { return }
+        guard hasAccess, !TabPictures.on else { return }
         let start = Date()
         let days = max(1, lookAheadDays)
         guard let end = Calendar.current.date(byAdding: .day, value: days, to: start) else { return }

@@ -61,6 +61,7 @@ struct NotchMetrics {
     /// the list scrolls. Final island size, used verbatim like the terminal's.
     static let agentsIslandSize = CGSize(width: 470, height: 300)
     /// The Servers tab (Local Starter list) — same footprint as the Agents tab.
+    static let calendarMostRows = 4
     static let serversIslandSize = CGSize(width: 470, height: 300)
     /// Transparent margin around the expanded shape so its shadow isn't clipped.
     static let shadowPad: CGFloat = 40
@@ -177,11 +178,15 @@ struct NotchMetrics {
     }
 
     /// The calendar tab grows taller in month mode to fit a comfortable month
-    /// grid beside the selected day's events; list mode uses the standard size.
-    func calendarExpandedSize(monthMode: Bool) -> CGSize {
-        guard monthMode else { return expandedSize() }
+    /// grid beside the selected day's events. The list grows with its events up
+    /// to `calendarMostRows`, and scrolls after that; it is never lower than the
+    /// standard size. `events` is 0 where the list is not shown (no access).
+    func calendarExpandedSize(monthMode: Bool, events: Int) -> CGSize {
         var size = expandedSize()
-        size.height = 210
+        if monthMode { size.height = 210; return size }
+        let rows = CGFloat(min(events, Self.calendarMostRows))
+        // 12 above, the 22 pt switch, 6, rows of 38 with 4 between, 14 below.
+        size.height = max(size.height, 12 + 22 + 6 + rows * 38 + max(0, rows - 1) * 4 + 14)
         return size
     }
 

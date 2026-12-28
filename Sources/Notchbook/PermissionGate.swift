@@ -54,15 +54,19 @@ struct PermissionGate: View {
     var retry: (() -> Void)?
 
     var body: some View {
+        // The icon stands beside the title: above it, it pushed the buttons out
+        // of the standard panel.
         VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: icon)
-                .font(.system(size: 28))
-                .foregroundStyle(.white.opacity(0.3))
-            Text(headline)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
-                .multilineTextAlignment(.center)
+            Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 14))
+                    .foregroundStyle(.white.opacity(0.5))
+                Text(headline)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .multilineTextAlignment(.center)
+            }
             if let detail {
                 Text(detail)
                     .font(.system(size: 11))
@@ -80,7 +84,7 @@ struct PermissionGate: View {
                     capsule("Try Again", filled: false, action: retry)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
     }
