@@ -55,7 +55,10 @@ enum TabPictures {
         shot("1-calendar-off", metrics.calendarExpandedSize(monthMode: false, events: 0), CalendarTab())
         shot("1-camera", usual, PermissionGate(icon: "web.camera", feature: "Camera", state: .notDetermined, pane: .camera, request: {}, retry: {}))
         shot("1-long", usual, PermissionGate(icon: "calendar", feature: "Calendar", state: .insufficient("Notchbook can add events but not read them."), pane: .calendars, retry: {}))
+        toggles.desktopIconsHidden = false
         shot("6-controls", usual, TogglesTab())
+        toggles.desktopIconsHidden = true
+        shot("6-controls-on", usual, TogglesTab())
         shot("2-nothing-playing", usual, MediaTab())
         shot("2-mirror", usual, MirrorTab())
         shot("3-stats-loading", usual, StatsTab())

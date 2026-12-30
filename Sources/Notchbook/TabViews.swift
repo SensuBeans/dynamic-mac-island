@@ -2181,10 +2181,10 @@ private struct ToggleCard: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 28)
-            .foregroundStyle(active ? .black : .white.opacity(0.8))
+            .foregroundStyle(.white.opacity(active ? 1 : 0.8))
             .background(
                 RoundedRectangle(cornerRadius: 9)
-                    .fill(active ? AnyShapeStyle(.orange) : AnyShapeStyle(.white.opacity(0.08)))
+                    .fill(.white.opacity(active ? 0.32 : 0.08))
             )
         }
         .buttonStyle(.plain)
