@@ -116,7 +116,7 @@ final class SettingsStore: ObservableObject {
     @Published var agentsAutoResume: Bool { didSet { set(agentsAutoResume, "agents.autoResume") } }
 
     // MARK: Controls
-    /// Hidden control keys (darkMode, keepAwake, hideDesktop, display, keyboard, mute, lock, screenshot).
+    /// Hidden control keys (darkMode, keepAwake, lidClosed, hideDesktop, display, keyboard, mute, lock, screenshot).
     @Published var togglesHiddenControls: [String] { didSet { set(togglesHiddenControls, "toggles.hiddenControls") } }
     /// screencapture interactive mode. selection★ / window / full.
     @Published var screenshotMode: String { didSet { set(screenshotMode, "toggles.screenshotMode") } }

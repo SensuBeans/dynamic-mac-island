@@ -785,6 +785,7 @@ private struct StatsSettings: View {
 private struct ControlsSettings: View {
     @EnvironmentObject var settings: SettingsStore
     private let controls = [("Dark Mode", "darkMode"), ("Keep Awake", "keepAwake"),
+                            ("Lid Closed", "lidClosed"),
                             ("Hide Desktop", "hideDesktop"), ("Display", "display"),
                             ("Keyboard", "keyboard"), ("Mute", "mute"),
                             ("Lock Screen", "lock"), ("Screenshot", "screenshot")]
@@ -798,7 +799,7 @@ private struct ControlsSettings: View {
             .foregroundStyle(.white.opacity(0.4))
             .textCase(.uppercase).kerning(0.6)
             .padding(.top, 4).padding(.leading, 2)
-        ForEach(controls, id: \.1) { ctl in
+        ForEach(controls.filter { $0.1 != "lidClosed" || LidAwake.hasLid }, id: \.1) { ctl in
             SettingRow(label: ctl.0) {
                 SettingSwitch(isOn: Binding(
                     get: { settings.isControlVisible(ctl.1) },

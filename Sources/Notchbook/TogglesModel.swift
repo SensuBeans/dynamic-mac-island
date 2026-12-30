@@ -131,6 +131,30 @@ final class TogglesModel: ObservableObject {
             keepAwake ? startCaffeinate() : stopCaffeinate()
         }
     }
+    /// The Mac keeps working with the lid closed, on the charger only.
+    @Published private(set) var lidClosed = false
+    /// Shown on the button for a moment after a press on battery.
+    @Published private(set) var lidNeedsCharger = false
+    private let lidAwake = LidAwake()
+
+    func toggleLidClosed() {
+        if lidClosed {
+            lidAwake.stop()
+            lidClosed = false
+            return
+        }
+        lidAwake.onStopped = { [weak self] why in
+            self?.lidClosed = false
+            self?.lastActionFailed = why
+        }
+        lastActionFailed = lidAwake.start()
+        lidClosed = lidAwake.isOn
+        if !lidClosed, !LidAwake.onCharger {
+            lidNeedsCharger = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.lidNeedsCharger = false }
+        }
+    }
+
     @Published var volume: Double = 50
     @Published var desktopIconsHidden = false
 
@@ -211,6 +235,7 @@ final class TogglesModel: ObservableObject {
     /// Call on app quit so a keep-awake never outlives the app.
     func shutdown() {
         stopCaffeinate()
+        lidAwake.stop()
     }
 
     // MARK: - System keys (same events the hardware F-keys send)

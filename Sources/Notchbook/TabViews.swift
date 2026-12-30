@@ -1986,10 +1986,11 @@ struct TogglesTab: View {
     @EnvironmentObject var settings: SettingsStore
 
     private func vis(_ key: String) -> Bool { settings.isControlVisible(key) }
+    private var lidVisible: Bool { LidAwake.hasLid && vis("lidClosed") }
 
     var body: some View {
         VStack(spacing: 6) {
-            if vis("darkMode") || vis("keepAwake") || vis("hideDesktop") {
+            if vis("darkMode") || vis("keepAwake") || lidVisible || vis("hideDesktop") {
                 HStack(spacing: 6) {
                     if vis("darkMode") {
                         // The glyph reports the appearance that is currently
@@ -2004,6 +2005,13 @@ struct TogglesTab: View {
                         ToggleCard(icon: "cup.and.saucer.fill", label: "Keep Awake",
                                    active: toggles.keepAwake) {
                             toggles.keepAwake.toggle()
+                        }
+                    }
+                    if lidVisible {
+                        ToggleCard(icon: "laptopcomputer",
+                                   label: toggles.lidNeedsCharger ? "Plug In First" : "Lid Closed",
+                                   active: toggles.lidClosed) {
+                            toggles.toggleLidClosed()
                         }
                     }
                     if vis("hideDesktop") {
