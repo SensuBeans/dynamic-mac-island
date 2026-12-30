@@ -17,14 +17,21 @@ final class LidAwake {
     private var idleAssertion = IOPMAssertionID(0)
     private var timer: Timer?
     private var powerSource: CFRunLoopSource?
+    private var lidPort: IONotificationPortRef?
+    private var lidNotice: io_object_t = 0
+    private var lidWasShut = false
 
     /// False on a Mac with no lid (a mini, an iMac).
-    static let hasLid: Bool = {
+    static let hasLid = lidState != nil
+
+    /// True when shut, false when open, nil with no lid.
+    private static var lidState: Bool? {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-        guard root != 0 else { return false }
+        guard root != 0 else { return nil }
         defer { IOObjectRelease(root) }
-        return IORegistryEntryCreateCFProperty(root, kAppleClamshellStateKey as CFString, nil, 0) != nil
-    }()
+        return IORegistryEntryCreateCFProperty(root, kAppleClamshellStateKey as CFString, nil, 0)?
+            .takeRetainedValue() as? Bool
+    }
 
     static var onCharger: Bool {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -75,6 +82,7 @@ final class LidAwake {
             Unmanaged<LidAwake>.fromOpaque(context).takeUnretainedValue().check()
         }, context)?.takeRetainedValue()
         if let powerSource { CFRunLoopAddSource(CFRunLoopGetMain(), powerSource, .commonModes) }
+        watchLid(context)
         // macOS's own power service writes the same setting, so say it again.
         let t = Timer(timeInterval: 15, repeats: true) { [weak self] _ in self?.check() }
         t.tolerance = 3
@@ -89,6 +97,10 @@ final class LidAwake {
         timer?.invalidate(); timer = nil
         if let powerSource { CFRunLoopSourceInvalidate(powerSource) }
         powerSource = nil
+        if lidNotice != 0 { IOObjectRelease(lidNotice); lidNotice = 0 }
+        if let lidPort { IONotificationPortDestroy(lidPort) }
+        lidPort = nil
+        lidWasShut = false
         if idleAssertion != 0 { IOPMAssertionRelease(idleAssertion); idleAssertion = 0 }
         // With the lid already shut, the Mac goes to sleep right here.
         Self.setLidSleepBlocked(false)
@@ -98,9 +110,48 @@ final class LidAwake {
 
     private func check() {
         guard isOn else { return }
-        if Self.onCharger, Self.setLidSleepBlocked(true) { return }
+        if Self.onCharger, Self.setLidSleepBlocked(true) {
+            matchScreenToLid()
+            return
+        }
         stop()
         onStopped?("Lid Closed turned off: the charger was unplugged")
+    }
+
+    /// macOS says so the moment the lid moves between open and shut.
+    private func watchLid(_ context: UnsafeMutableRawPointer) {
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        IONotificationPortSetDispatchQueue(port, .main)
+        lidPort = port
+        let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+        defer { IOObjectRelease(root) }
+        IOServiceAddInterestNotification(port, root, kIOGeneralInterest, { context, _, _, _ in
+            guard let context else { return }
+            Unmanaged<LidAwake>.fromOpaque(context).takeUnretainedValue().matchScreenToLid()
+        }, context, &lidNotice)
+    }
+
+    /// Shut: the screen goes dark, and the Mac keeps working. Open: it comes back.
+    private func matchScreenToLid() {
+        guard isOn else { return }
+        let shut = Self.lidState == true
+        defer { lidWasShut = shut }
+        if shut {
+            // Only the Mac's own screen: with a monitor attached it is in use.
+            // Asked again on the 15 s check, in case something woke the screen.
+            var ids = [CGDirectDisplayID](repeating: 0, count: 8), n: UInt32 = 0
+            CGGetOnlineDisplayList(8, &ids, &n)
+            let screens = ids.prefix(Int(n))
+            guard screens.allSatisfy({ CGDisplayIsBuiltin($0) != 0 }),
+                  screens.contains(where: { CGDisplayIsAsleep($0) == 0 }) else { return }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+            p.arguments = ["displaysleepnow"]
+            try? p.run()
+        } else if lidWasShut {
+            var id = IOPMAssertionID(0)
+            IOPMAssertionDeclareUserActivity("Dynamic Island: lid opened" as CFString, kIOPMUserActiveLocal, &id)
+        }
     }
 
     /// The guard process: wait for the app to exit, then put lid sleep back.
