@@ -206,10 +206,10 @@ struct NotchView: View {
     /// can't keep the pill alive through the loop's hide beat. Real pill otherwise.
     private var activePill: AgentSessionsModel.CollapsedPill? {
         if liquidAgentDebug || agentTFreeze != nil { return state.liquidAgentDebugPill }
-        return agentSessions.collapsedPill ?? (browsers.list.isEmpty ? nil : .browsers(browsers.list.count))
+        return agentSessions.collapsedPill ?? (browsers.closedCount == 0 ? nil : .browsers(browsers.closedCount))
     }
     /// The agents pill is up and browsers run with no window: the pill counts both.
-    private var browsersToo: Bool { agentSessions.hasActivePill && !browsers.list.isEmpty }
+    private var browsersToo: Bool { agentSessions.hasActivePill && browsers.closedCount > 0 }
     /// Whether the pill should be revealed. Excludes `isExpanded` on purpose
     /// (mirroring `showMediaEar`): the collapsed layer's opacity hides the pill on
     /// expand and the goo host has its own `!isExpanded` guard, so the reveal
@@ -346,7 +346,7 @@ struct NotchView: View {
         let hasMedia = !fullscreenHidden
             && (showMediaEar || (pomodoro.isRunning && settings.timerCountdownEar))
         let hasToast = state.toast != nil && !fullscreenHidden
-        let hasAgent = agentSessions.hasActivePill || !browsers.list.isEmpty
+        let hasAgent = agentSessions.hasActivePill || browsers.closedCount > 0
         let expandedSize = expandedSize
         let size = state.isExpanded
             ? expandedSize
@@ -1126,7 +1126,7 @@ struct NotchView: View {
                         state.currentTab = .agents
                         state.onExpandRequest?()
                     } label: {
-                        AgentPillLabel(pill: pill, browsers: browsers.list.count, surfaceStyle: surfaceStyle)
+                        AgentPillLabel(pill: pill, browsers: browsers.closedCount, surfaceStyle: surfaceStyle)
                     }
                     .buttonStyle(.plain)
                     // Invisible during flight — the LiquidAgent goo carries the
@@ -1152,7 +1152,7 @@ struct NotchView: View {
                 .animation(agentSettled ? .spring(response: 0.3, dampingFraction: 0.78) : nil,
                            value: pill)
                 .animation(agentSettled ? .spring(response: 0.3, dampingFraction: 0.78) : nil,
-                           value: browsers.list.count)
+                           value: browsers.closedCount)
             }
         }
         .frame(height: metrics.notchHeight, alignment: .center)

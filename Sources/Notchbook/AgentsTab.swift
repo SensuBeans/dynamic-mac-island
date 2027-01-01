@@ -75,7 +75,7 @@ struct AgentsTab: View {
             ScrollView(showsIndicators: true) {
                 VStack(spacing: 6) {
                     rows
-                    BackgroundBrowserRows(list: browsers.list, now: now)
+                    BackgroundBrowserRows(list: browsers.list, now: now, close: browsers.close)
                     // Inside the scroll content on purpose: `rowsH` already
                     // measures it, so the history costs no new height math and
                     // can never push the island past its cap.

@@ -319,8 +319,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     || (self.pomodoro.isRunning && self.settings.timerCountdownEar)
                 s = self.metrics.collapsedSize(withMedia: media,
                                                toast: self.state.toast != nil,
-                                               withAgent: self.agentSessions.hasActivePill || !self.browsers.list.isEmpty,
-                                               browsersToo: self.agentSessions.hasActivePill && !self.browsers.list.isEmpty)
+                                               withAgent: self.agentSessions.hasActivePill || self.browsers.closedCount > 0,
+                                               browsersToo: self.agentSessions.hasActivePill && self.browsers.closedCount > 0)
                 // Centre on the PILL alone, not pill+agent: the agent pill hangs
                 // off the right edge as an overlay, so the pill owns the centre
                 // and the rect simply extends rightward to cover both.
@@ -546,6 +546,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the Agents tab, mirroring the track-change toast guard).
         agentSessions.start()
         browsers.start()
+        // `-KeepAwakeOnce YES`: an update restarted the app while Keep Awake was on.
+        if UserDefaults.standard.bool(forKey: "KeepAwakeOnce") { toggles.keepAwake = true }
         remoteAgents.start(local: agentSessions)
         agentSessions.onTransition = { [weak self] session, _ in
             guard let self else { return }

@@ -16,6 +16,9 @@ struct BackgroundBrowser: Identifiable, Equatable {
 /// the list changes, so a quiet Mac redraws nothing.
 final class BackgroundBrowsers: ObservableObject {
     @Published private(set) var list: [BackgroundBrowser] = []
+    /// How many the closed island counts. Off until the owner says yes to that part:
+    /// `defaults write com.sensubeans.notchbook BackgroundBrowserCount -bool true`
+    var closedCount: Int { UserDefaults.standard.bool(forKey: "BackgroundBrowserCount") ? list.count : 0 }
 
     private let queue = DispatchQueue(label: "com.sensubeans.notchbook.browsers", qos: .utility)
     private var timer: DispatchSourceTimer?
@@ -37,6 +40,20 @@ final class BackgroundBrowsers: ObservableObject {
 
     /// For pictures with made-up data.
     func show(_ made: [BackgroundBrowser]) { list = made }
+
+    /// Close one. Asks it to quit, and ends it if it is still there 3 seconds later.
+    /// Looks again first: the number could belong to another program by now.
+    func close(_ b: BackgroundBrowser) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            func still() -> Bool { self.scan().contains { $0.id == b.id && $0.since == b.since } }
+            if still() { kill(b.id, SIGTERM) }
+            for _ in 0..<15 where still() { usleep(200_000) }
+            if still() { kill(b.id, SIGKILL); usleep(200_000) }
+            let left = self.scan()
+            DispatchQueue.main.async { if self.list != left { self.list = left } }
+        }
+    }
 
     func scan() -> [BackgroundBrowser] {
         guard let all = Self.processes() else { return list }
@@ -120,6 +137,7 @@ final class BackgroundBrowsers: ObservableObject {
 struct BackgroundBrowserRows: View {
     let list: [BackgroundBrowser]
     let now: Date
+    let close: (BackgroundBrowser) -> Void
 
     var body: some View {
         if !list.isEmpty {
@@ -130,28 +148,63 @@ struct BackgroundBrowserRows: View {
                     .kerning(0.5)
                     .padding(.top, 2)
                 ForEach(list) { b in
-                    HStack(spacing: 10) {
+                    Row(browser: b, age: age(b), close: { close(b) })
+                }
+            }
+        }
+    }
+
+    private struct Row: View {
+        let browser: BackgroundBrowser
+        let age: String
+        let close: () -> Void
+        /// A browser still in use takes a second press: closing it stops an agent's check.
+        @State private var asking = false
+        @State private var closing = false
+
+        var body: some View {
+            HStack(spacing: 10) {
                         Image(systemName: "globe")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.white.opacity(0.7))
                             .frame(width: 16)
-                        Text(b.project)
+                        Text(browser.project)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.9))
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer(minLength: 4)
-                        Text(b.leftOver ? "Left running for \(age(b))" : "Open for \(age(b))")
+                        Text(closing ? "Closing" : asking ? "An agent is using it" : browser.leftOver ? "Left running for \(age)" : "Open for \(age)")
                             .font(.system(size: 10))
                             .foregroundStyle(.white.opacity(0.5))
                             .monospacedDigit()
                             .fixedSize()
+                        Button {
+                            if browser.leftOver || asking { closing = true; close() } else { asking = true }
+                        } label: {
+                            Group {
+                                if asking { Text("Close anyway").font(.system(size: 10, weight: .medium)).padding(.horizontal, 7) }
+                                else { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).frame(width: 18) }
+                            }
+                            .foregroundStyle(.white.opacity(0.78))
+                            .frame(height: 18)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.1)))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(closing)
+                        .help("Close this browser")
+                        .accessibilityLabel("Close this browser")
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                     .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(0.06)))
-                }
-            }
+                    // Not pressed again: back to the plain row.
+                    .task(id: asking) {
+                        guard asking else { return }
+                        try? await Task.sleep(nanoseconds: 5_000_000_000)
+                        if !Task.isCancelled, !closing { asking = false }
+                    }
         }
     }
 
