@@ -238,6 +238,8 @@ final class AgentSessionsModel: ObservableObject {
     /// Ordered: needs-attention (waiting/interrupted), then working, then recent
     /// complete, then idle; most-recent activity first within a group.
     @Published private(set) var sessions: [AgentSession] = []
+    /// For pictures with made-up data.
+    func show(_ made: [AgentSession]) { sessions = made }
 
     /// Whether session discovery is working. An empty `sessions` means very
     /// different things depending on this, and the empty state must say which.
@@ -276,6 +278,8 @@ final class AgentSessionsModel: ObservableObject {
     /// like `unacknowledgedCompleteCount`.
     enum CollapsedPill: Equatable {
         case waiting(Int), working(Int), complete(Int)
+        /// No agent to show, but browsers are running with no window.
+        case browsers(Int)
     }
 
     var collapsedPill: CollapsedPill? {

@@ -15,7 +15,8 @@ enum TabPictures {
         let settings = SettingsStore(defaults: UserDefaults(suiteName: "notchbook.pictures")!)
         let state = NotchState(), media = MediaWatcher(), stats = StatsModel(), servers = ServersModel()
         let calendar = CalendarModel(), mirror = MirrorController()
-        let toggles = TogglesModel(), lyrics = LyricsModel(), output = AudioOutputModel(), spectrum = AudioSpectrum()
+        let toggles = TogglesModel(), agents = AgentSessionsModel(), remote = RemoteAgentsModel(), browsers = BackgroundBrowsers()
+        let lyrics = LyricsModel(), output = AudioOutputModel(), spectrum = AudioSpectrum()
         state.isExpanded = true
 
         func shot<V: View>(_ name: String, _ size: CGSize, _ view: V) {
@@ -31,6 +32,7 @@ enum TabPictures {
                     .environmentObject(settings).environmentObject(state).environmentObject(media).environmentObject(stats)
                     .environmentObject(servers).environmentObject(calendar).environmentObject(mirror).environmentObject(toggles)
                     .environmentObject(lyrics).environmentObject(output).environmentObject(spectrum)
+                    .environmentObject(agents).environmentObject(remote).environmentObject(browsers)
             }
             func draw(_ size: CGSize, save: Bool) {
                 let host = NSHostingView(rootView: root(size))
@@ -50,7 +52,46 @@ enum TabPictures {
             draw(natural.map { NotchView.hugSize(cap: size, natural: $0) } ?? size, save: true)
         }
 
+        // The closed island: the notch with the pill beside it, four times its size.
+        func closed(_ name: String, _ pill: AgentSessionsModel.CollapsedPill, _ n: Int) {
+            let agentsToo = { if case .browsers = pill { return false } else { return true } }()
+            let room = metrics.collapsedSize(withMedia: false, withAgent: true, browsersToo: agentsToo && n > 0).width - metrics.notchWidth
+            let view = HStack(spacing: 0) {
+                NotchShape(topRadius: NotchMetrics.topFlare, bottomRadius: 10).fill(.black).frame(width: metrics.notchWidth, height: metrics.notchHeight)
+                NotchView.AgentPillLabel(pill: pill, browsers: n, surfaceStyle: .solid).fixedSize()
+                    .background(GeometryReader { g in Color.clear.onAppear { print(name, "pill", g.size.width, "room", room) } })
+                    .padding(.leading, 10)
+                Spacer(minLength: 0)
+            }
+            .frame(width: 330, height: metrics.notchHeight).padding(.bottom, 12)
+            .background(LinearGradient(colors: [Color(white: 0.42), Color(white: 0.3)], startPoint: .top, endPoint: .bottom))
+            .environment(\.colorScheme, .dark)
+            let host = NSHostingView(rootView: view.scaleEffect(4, anchor: .topLeading)
+                .frame(width: 1320, height: (metrics.notchHeight + 12) * 4, alignment: .topLeading))
+            host.frame = CGRect(x: 0, y: 0, width: 1320, height: (metrics.notchHeight + 12) * 4)
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+            for _ in 0..<12 { host.cacheDisplay(in: host.bounds, to: rep); RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(name + ".png"))
+        }
+        closed("7-closed-agents", .working(2), 0)
+        closed("7-closed-both", .working(2), 1)
+        closed("7-closed-browsers", .browsers(1), 1)
+        closed("7-closed-most", .waiting(12), 12)
+
         let usual = metrics.expandedSize()
+        let start = Date()
+        func made(_ id: String, _ project: String, _ state: AgentState, _ ago: Double) -> AgentSession {
+            .init(id: id, project: project, gitBranch: "main", modelDisplay: "Opus", state: state, stateSince: start.addingTimeInterval(-ago), lastActivity: start,
+                  contextTokens: 80_000, contextWindow: 200_000, outputTokens: 4_000, messageCount: 20, cwd: "/", tty: nil, host: .none, pid: nil, name: nil,
+                  autoResumeAt: nil, hasLimitBanner: false, autoResumeArmed: false, autoResumeOptedIn: false, pendingTool: nil, resumeVerdict: nil)
+        }
+        browsers.show([.init(id: 1, project: "study-hub", since: start.addingTimeInterval(-190), leftOver: false),
+                       .init(id: 2, project: "recipe-site", since: start.addingTimeInterval(-9800), leftOver: true)])
+        agents.show([made("a", "study-hub", .working, 45), made("b", "recipe-site", .working, 130)])
+        shot("8-agents-browsers", NotchMetrics.agentsIslandSize, AgentsTab())
+        agents.show([])
+        shot("8-only-browsers", NotchMetrics.agentsIslandSize, AgentsTab())
         calendar.status = .denied
         shot("1-calendar-off", metrics.calendarExpandedSize(monthMode: false, events: 0), CalendarTab())
         shot("1-camera", usual, PermissionGate(icon: "web.camera", feature: "Camera", state: .notDetermined, pane: .camera, request: {}, retry: {}))

@@ -74,6 +74,8 @@ struct NotchMetrics {
     /// rightward only; the left side stays at notch width. Sits OUTBOARD of the
     /// media ear when both are present.
     static let agentEar: CGFloat = 56
+    /// More room in that pill when it also counts browsers with no window.
+    static let browserCountWidth: CGFloat = 44
     /// Slot reserved on the RIGHT for the floating toast capsule (icon + one line
     /// of text). Its own little island beside the notch — the black bar does NOT
     /// widen for it.
@@ -113,7 +115,8 @@ struct NotchMetrics {
     }
 
     func collapsedSize(withMedia: Bool, toast: Bool = false,
-                       withAgent: Bool = false) -> CGSize {
+                       withAgent: Bool = false, browsersToo: Bool = false) -> CGSize {
+        let agentEar = Self.agentEar + (browsersToo ? Self.browserCountWidth : 0)
         if !hasNotch {
             // Pill mode: a tiny standby pill. Playing music grows it into a
             // compact centered now-playing pill (album art + live waveform);
@@ -121,13 +124,13 @@ struct NotchMetrics {
             // centered bubble with two lines of text. The agent pill widens
             // the standby pill rightward, same as the notch bar's agent ear.
             if toast { return CGSize(width: 280, height: 46) }
-            let agentExtra: CGFloat = withAgent ? Self.agentEar : 0
+            let agentExtra: CGFloat = withAgent ? agentEar : 0
             if withMedia { return CGSize(width: 96 + agentExtra, height: Self.pillMediaHeight) }
             return CGSize(width: notchWidth + agentExtra, height: notchHeight)
         }
         // Toast and the agent pill are mutually exclusive (the pill is hidden
         // while a toast is up); both float outboard of the media ear.
-        let outboard: CGFloat = toast ? Self.toastEar : (withAgent ? Self.agentEar : 0)
+        let outboard: CGFloat = toast ? Self.toastEar : (withAgent ? agentEar : 0)
         let extra: CGFloat = (withMedia ? mediaEarWidth : 0) + outboard
         // EXACTLY the physical notch width, plus right-side content only — no
         // wings. The bar's left edge sits flush at the notch's left edge; all

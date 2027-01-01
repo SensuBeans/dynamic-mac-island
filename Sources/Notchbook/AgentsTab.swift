@@ -9,6 +9,7 @@ import SwiftUI
 struct AgentsTab: View {
     @EnvironmentObject var agents: AgentSessionsModel
     @EnvironmentObject var remote: RemoteAgentsModel
+    @EnvironmentObject var browsers: BackgroundBrowsers
     @EnvironmentObject var state: NotchState
     @EnvironmentObject var settings: SettingsStore
 
@@ -22,6 +23,7 @@ struct AgentsTab: View {
     @State private var usageH: CGFloat = 0
     @State private var rowsH: CGFloat = 0
 
+    private var nothingToList: Bool { agents.sessions.isEmpty && remote.sessions.isEmpty && browsers.list.isEmpty }
     private var hasUsage: Bool { !(agents.usage?.isEmpty ?? true) }
     /// nil = "not measured yet" — hugSize then holds the CAP rather than a tiny
     /// pre-measurement value. usageH/rowsH start at 0, so reporting the populated
@@ -29,7 +31,7 @@ struct AgentsTab: View {
     /// to 120 and the spring-animated panel visibly dipped cap→120→real. Report
     /// nil until both readers that feed the height have reported.
     private var naturalHeight: CGFloat? {
-        if agents.sessions.isEmpty && remote.sessions.isEmpty { return 150 }
+        if nothingToList { return 150 }
         guard rowsH > 0, (!hasUsage || usageH > 0) else { return nil }
         return (hasUsage ? usageH + 8 : 0) + rowsH
     }
@@ -65,7 +67,7 @@ struct AgentsTab: View {
 
     @ViewBuilder
     private var sessionList: some View {
-        if agents.sessions.isEmpty && remote.sessions.isEmpty {
+        if nothingToList {
             emptyState
         } else {
             // Always a ScrollView so any overflow scrolls; when the rows fit, it
@@ -73,6 +75,7 @@ struct AgentsTab: View {
             ScrollView(showsIndicators: true) {
                 VStack(spacing: 6) {
                     rows
+                    BackgroundBrowserRows(list: browsers.list, now: now)
                     // Inside the scroll content on purpose: `rowsH` already
                     // measures it, so the history costs no new height math and
                     // can never push the island past its cap.

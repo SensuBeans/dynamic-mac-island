@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let audioOutput = AudioOutputModel()
     private let settings = SettingsStore()
     private let agentSessions = AgentSessionsModel()
+    private let browsers = BackgroundBrowsers()
     private let remoteAgents = RemoteAgentsModel()
     private let serversModel = ServersModel()
     private let notesSync = NotesSyncModel()
@@ -318,7 +319,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     || (self.pomodoro.isRunning && self.settings.timerCountdownEar)
                 s = self.metrics.collapsedSize(withMedia: media,
                                                toast: self.state.toast != nil,
-                                               withAgent: self.agentSessions.hasActivePill)
+                                               withAgent: self.agentSessions.hasActivePill || !self.browsers.list.isEmpty,
+                                               browsersToo: self.agentSessions.hasActivePill && !self.browsers.list.isEmpty)
                 // Centre on the PILL alone, not pill+agent: the agent pill hangs
                 // off the right edge as an overlay, so the pill owns the centre
                 // and the rect simply extends rightward to cover both.
@@ -543,6 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Done / Interrupted transitions (suppressed while already viewing
         // the Agents tab, mirroring the track-change toast guard).
         agentSessions.start()
+        browsers.start()
         remoteAgents.start(local: agentSessions)
         agentSessions.onTransition = { [weak self] session, _ in
             guard let self else { return }
@@ -1083,6 +1086,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .environmentObject(lyrics)
             .environmentObject(audioOutput)
             .environmentObject(agentSessions)
+            .environmentObject(browsers)
             .environmentObject(remoteAgents)
             .environmentObject(serversModel)
             .environmentObject(notesSync)

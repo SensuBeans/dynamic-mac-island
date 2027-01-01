@@ -16,6 +16,7 @@ struct NotchView: View {
     @EnvironmentObject var pomodoro: PomodoroModel
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var agentSessions: AgentSessionsModel
+    @EnvironmentObject var browsers: BackgroundBrowsers
     @EnvironmentObject var servers: ServersModel
     let metrics: NotchMetrics
     /// A PLAIN reference, deliberately not `@EnvironmentObject`.
@@ -205,8 +206,10 @@ struct NotchView: View {
     /// can't keep the pill alive through the loop's hide beat. Real pill otherwise.
     private var activePill: AgentSessionsModel.CollapsedPill? {
         if liquidAgentDebug || agentTFreeze != nil { return state.liquidAgentDebugPill }
-        return agentSessions.collapsedPill
+        return agentSessions.collapsedPill ?? (browsers.list.isEmpty ? nil : .browsers(browsers.list.count))
     }
+    /// The agents pill is up and browsers run with no window: the pill counts both.
+    private var browsersToo: Bool { agentSessions.hasActivePill && !browsers.list.isEmpty }
     /// Whether the pill should be revealed. Excludes `isExpanded` on purpose
     /// (mirroring `showMediaEar`): the collapsed layer's opacity hides the pill on
     /// expand and the goo host has its own `!isExpanded` guard, so the reveal
@@ -221,6 +224,7 @@ struct NotchView: View {
         case .waiting:  return .orange
         case .working:  return .blue
         case .complete: return .green
+        case .browsers: return .white
         }
     }
 
@@ -342,11 +346,11 @@ struct NotchView: View {
         let hasMedia = !fullscreenHidden
             && (showMediaEar || (pomodoro.isRunning && settings.timerCountdownEar))
         let hasToast = state.toast != nil && !fullscreenHidden
-        let hasAgent = agentSessions.hasActivePill
+        let hasAgent = agentSessions.hasActivePill || !browsers.list.isEmpty
         let expandedSize = expandedSize
         let size = state.isExpanded
             ? expandedSize
-            : metrics.collapsedSize(withMedia: hasMedia, toast: hasToast, withAgent: hasAgent)
+            : metrics.collapsedSize(withMedia: hasMedia, toast: hasToast, withAgent: hasAgent, browsersToo: browsersToo)
         // Everything lives inside one container clipped to the notch
         // silhouette, so nothing can ever paint outside the shape.
         // Fully invisible when idle — the hardware notch already covers those
@@ -450,7 +454,7 @@ struct NotchView: View {
                                         tint: pillTint(pill),
                                         debugPink: liquidAgentPink)
                                 .frame(width: metrics.collapsedSize(withMedia: agentEarLatch,
-                                                                    withAgent: true).width
+                                                                    withAgent: true, browsersToo: browsersToo).width
                                                + LiquidAgent.rightPad,
                                        height: metrics.notchHeight
                                                + LiquidAgent.vPadTop + LiquidAgent.vPadBottom,
@@ -1122,7 +1126,7 @@ struct NotchView: View {
                         state.currentTab = .agents
                         state.onExpandRequest?()
                     } label: {
-                        AgentPillLabel(pill: pill, surfaceStyle: surfaceStyle)
+                        AgentPillLabel(pill: pill, browsers: browsers.list.count, surfaceStyle: surfaceStyle)
                     }
                     .buttonStyle(.plain)
                     // Invisible during flight — the LiquidAgent goo carries the
@@ -1147,14 +1151,18 @@ struct NotchView: View {
                 // the reported "double open". The liquid owns appear/disappear alone.
                 .animation(agentSettled ? .spring(response: 0.3, dampingFraction: 0.78) : nil,
                            value: pill)
+                .animation(agentSettled ? .spring(response: 0.3, dampingFraction: 0.78) : nil,
+                           value: browsers.list.count)
             }
         }
         .frame(height: metrics.notchHeight, alignment: .center)
     }
 
     /// The pill's glyph + count capsule; `.working` gets a gently pulsing dot.
-    private struct AgentPillLabel: View {
+    struct AgentPillLabel: View {
         let pill: AgentSessionsModel.CollapsedPill
+        /// Browsers running with no window, counted beside the agents.
+        let browsers: Int
         /// Passed down rather than resolved here: this is a nested type, so it
         /// can't reach `NotchView.surfaceStyle`, and giving it its own
         /// `@EnvironmentObject` would make it re-render on every settings change.
@@ -1164,17 +1172,25 @@ struct NotchView: View {
 
         private var count: Int {
             switch pill {
-            case .waiting(let n), .working(let n), .complete(let n): return n
+            case .waiting(let n), .working(let n), .complete(let n), .browsers(let n): return n
             }
         }
         /// Bounded so a big fan-out ("● 14") can't overflow the reserved
         /// `agentEar` width and clip into the media ear.
-        private var countLabel: String { count > 9 ? "9+" : "\(count)" }
+        private var countLabel: String { Self.short(count) }
+        private static func short(_ n: Int) -> String { n > 9 ? "9+" : "\(n)" }
+        private var globe: some View {
+            Image(systemName: "globe")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.78))
+        }
+        private var onlyBrowsers: Bool { if case .browsers = pill { return true } else { return false } }
         private var tint: Color {
             switch pill {
             case .waiting:  return .orange
             case .working:  return .blue
             case .complete: return .green
+            case .browsers: return .white
             }
         }
 
@@ -1217,11 +1233,20 @@ struct NotchView: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(tint)
+                case .browsers:
+                    globe
                 }
                 Text(countLabel)
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
+                if browsers > 0, !onlyBrowsers {
+                    globe.padding(.leading, 5)
+                    Text(Self.short(browsers))
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                }
             }
             .padding(.horizontal, 9)
             .frame(height: 20)
